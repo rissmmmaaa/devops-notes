@@ -1,7 +1,5 @@
-
-const express = require("express");
-const cors = require("cors");
-require("dotenv").config();
+const express = require('express');
+const cors = require('cors');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -9,35 +7,52 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-let notes = [
-  { id: 1, title: "Welcome", content: "Your DevOps project is working!" }
-];
+let notes = [];
+let nextId = 1;
 
-app.get("/api/health", (req, res) => {
-  res.json({ status: "success", message: "Backend is running" });
+app.get('/api/notes', (req, res) => {
+    res.json(notes);
 });
 
-app.get("/api/notes", (req, res) => {
-  res.json(notes);
+app.post('/api/notes', (req, res) => {
+    const { title, content } = req.body;
+
+    if (!title || !content) {
+        return res.status(400).json({
+            message: 'Title and content are required'
+        });
+    }
+
+    const note = {
+        id: nextId++,
+        title,
+        content,
+        createdAt: new Date()
+    };
+
+    notes.push(note);
+    res.status(201).json(note);
 });
 
-app.post("/api/notes", (req, res) => {
-  const { title, content } = req.body;
+app.delete('/api/notes/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const initialLength = notes.length;
 
-  if (!title || !content) {
-    return res.status(400).json({ message: "Title and content are required" });
-  }
+    notes = notes.filter(note => note.id !== id);
 
-  const newNote = {
-    id: Date.now(),
-    title,
-    content
-  };
+    if (notes.length === initialLength) {
+        return res.status(404).json({
+            message: 'Note not found'
+        });
+    }
 
-  notes.push(newNote);
-  res.status(201).json(newNote);
+    res.json({ message: 'Note deleted successfully' });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Backend running on port ${PORT}`);
+app.get('/api/health', (req, res) => {
+    res.json({ status: 'Backend is running!' });
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Notes backend running on port ${PORT}`);
 });

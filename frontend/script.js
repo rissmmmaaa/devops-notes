@@ -1,11 +1,10 @@
-
 const API_URL = "/api/notes";
 
 const noteForm = document.getElementById("noteForm");
 const notesList = document.getElementById("notesList");
 const message = document.getElementById("message");
 
-// Fetch notes from backend
+// Fetch and display notes
 async function loadNotes() {
   try {
     const response = await fetch(API_URL);
@@ -15,7 +14,6 @@ async function loadNotes() {
     }
 
     const notes = await response.json();
-
     notesList.innerHTML = "";
 
     notes.forEach(note => {
@@ -28,8 +26,18 @@ async function loadNotes() {
       const paragraph = document.createElement("p");
       paragraph.textContent = note.content;
 
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "Delete";
+      deleteButton.className = "delete-button";
+
+      deleteButton.addEventListener("click", () => {
+        deleteNote(note.id);
+      });
+
       noteElement.appendChild(heading);
       noteElement.appendChild(paragraph);
+      noteElement.appendChild(deleteButton);
+
       notesList.appendChild(noteElement);
     });
 
@@ -38,7 +46,7 @@ async function loadNotes() {
   }
 }
 
-// Add a new note through backend API
+// Add a new note
 noteForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -67,6 +75,25 @@ noteForm.addEventListener("submit", async (event) => {
     message.textContent = "Failed to add note. Please try again.";
   }
 });
+
+// Delete a note
+async function deleteNote(id) {
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "DELETE"
+    });
+
+    if (!response.ok) {
+      throw new Error("Unable to delete note");
+    }
+
+    message.textContent = "Note deleted successfully!";
+    await loadNotes();
+
+  } catch (error) {
+    message.textContent = "Failed to delete note.";
+  }
+}
 
 // Load notes when page opens
 loadNotes();
