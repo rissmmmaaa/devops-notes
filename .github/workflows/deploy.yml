@@ -1,0 +1,74 @@
+name: NoteNest CI-CD
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/notenest-backend:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/notenest-backend:${{ github.sha }}
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/notenest-frontend:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/notenest-frontend:${{ github.sha }}
+
+      - name: Deploy NoteNest to AWS EC2
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            mkdir -p ~/devops-notes
+            cd ~/devops-notes
+
+            cat > docker-compose.yml <<'COMPOSE'
+            services:
+              backend:
+                image: ${{ secrets.DOCKERHUB_USERNAME }}/notenest-backend:latest
+                container_name: notenest_backend
+                restart: unless-stopped
+                environment:
+                  PORT: 5000
+
+              frontend:
+                image: ${{ secrets.DOCKERHUB_USERNAME }}/notenest-frontend:latest
+                container_name: notenest_frontend
+                restart: unless-stopped
+                ports:
+                  - "8082:80"
+                depends_on:
+                  - backend
+            COMPOSE
+
+            sudo docker compose pull
+            sudo docker compose up -d
+            sudo docker compose ps
